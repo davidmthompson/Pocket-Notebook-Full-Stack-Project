@@ -1,0 +1,62 @@
+# Assignment notice: fails if any AGENTS.md is missing the assignment notice,
+# or if its copy differs from .github/assignment-notice.md (the master copy).
+# The notice tells AI coding agents that this is an assignment and that the
+# student must think critically. Each CLAUDE.md must also import its AGENTS.md,
+# because Claude Code reads CLAUDE.md, not AGENTS.md.
+name: Assignment notice
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check every AGENTS.md and CLAUDE.md
+        shell: bash
+        run: |
+          dirs=". notebook-nest notebooknext NotebookAndroid NotebookiOS"
+          master=.github/assignment-notice.md
+          failed=0
+          for d in $dirs; do
+            agents="$d/AGENTS.md"
+            claude="$d/CLAUDE.md"
+            if [ ! -f "$agents" ]; then
+              echo "::error file=$agents::$agents is missing."
+              failed=1
+              continue
+            fi
+            block=$(sed -n '/<!-- BEGIN:assignment-notice -->/,/<!-- END:assignment-notice -->/p' "$agents")
+            if [ "$block" != "$(cat "$master")" ]; then
+              echo "::error file=$agents::The assignment notice in $agents is missing or differs from $master."
+              diff <(cat "$master") <(printf '%s\n' "$block") || true
+              failed=1
+            else
+              echo "OK: $agents"
+            fi
+            if ! grep -qx '@AGENTS.md' "$claude" 2>/dev/null; then
+              echo "::error file=$claude::$claude is missing or does not contain the line @AGENTS.md."
+              failed=1
+            else
+              echo "OK: $claude"
+            fi
+          done
+          exit $failed
+
+      - name: Explain a failure
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo "## Assignment notice check failed"
+            echo "Every AGENTS.md must contain the block from \`.github/assignment-notice.md\`, unchanged,"
+            echo "and every CLAUDE.md must contain the line \`@AGENTS.md\`."
+            echo "Copy the block back in (or restore the file with \`git checkout main -- <path>\`) and push again."
+          } >> "$GITHUB_STEP_SUMMARY"

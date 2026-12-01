@@ -1,0 +1,93 @@
+# Git flow: main <- develop <- feature branches, through pull requests only.
+#
+#   feature/*, fix/*, chore/*  --PR-->  develop  --PR-->  main
+#
+# Fails when:
+#   - a PR into main comes from any branch other than develop
+#   - a PR into develop comes from main, or from a badly named branch
+#   - a commit lands on main or develop without a pull request (a direct push)
+#
+# An Action can only report a broken rule after the fact. To block it up front,
+# also add a branch ruleset on main and develop: "Require a pull request" and
+# "Require status checks: Git flow".
+name: Git flow
+
+on:
+  pull_request:
+    branches: [main, develop]
+    types: [opened, reopened, synchronize, edited]
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pr-rules:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check where this PR comes from
+        shell: bash
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+        run: |
+          echo "PR: $HEAD -> $BASE"
+          if [ "$BASE" = "main" ] && [ "$HEAD" != "develop" ]; then
+            echo "::error::Only develop can be merged into main. Open this PR into develop instead."
+            exit 1
+          fi
+          if [ "$BASE" = "develop" ]; then
+            if [ "$HEAD" = "main" ]; then
+              echo "::error::Don't merge main into develop with a PR. Pull main locally if you need it."
+              exit 1
+            fi
+            if ! [[ "$HEAD" =~ ^(feature|fix|chore)/[a-z0-9._-]+$ ]]; then
+              echo "::error::Branch '$HEAD' should be named feature/<name>, fix/<name> or chore/<name>, e.g. feature/web-login."
+              exit 1
+            fi
+          fi
+          echo "Branch rules OK." >> "$GITHUB_STEP_SUMMARY"
+
+  no-direct-push:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check each new commit came from a merged PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const before = context.payload.before;
+            const after = context.payload.after;
+            const branch = context.ref.replace('refs/heads/', '');
+
+            // First push of the branch, or the template's initial commit: nothing to check.
+            if (/^0+$/.test(before)) {
+              core.summary.addRaw(`New branch ${branch}: skipped.`).write();
+              return;
+            }
+
+            const cmp = await github.rest.repos.compareCommits({ owner, repo, base: before, head: after });
+            const direct = [];
+            for (const c of cmp.data.commits) {
+              let merged = false;
+              for (let attempt = 0; attempt < 3 && !merged; attempt++) {
+                if (attempt) await new Promise(r => setTimeout(r, 10000)); // GitHub can take a few seconds to link a merge to its PR
+                const prs = await github.rest.repos.listPullRequestsAssociatedWithCommit({ owner, repo, commit_sha: c.sha });
+                merged = prs.data.some(pr => pr.merged_at);
+              }
+              if (!merged) direct.push(`${c.sha.slice(0, 7)} ${c.commit.message.split('\n')[0]}`);
+            }
+
+            // A PR merge brings the PR's own commits along; those are associated with the PR.
+            // Anything left was pushed straight to the branch.
+            if (direct.length) {
+              core.summary.addHeading(`Direct push to ${branch}`, 3)
+                .addList(direct).write();
+              core.setFailed(`${direct.length} commit(s) were pushed straight to ${branch} without a pull request.`);
+            } else {
+              core.summary.addRaw(`All ${cmp.data.commits.length} new commit(s) on ${branch} came through pull requests.`).write();
+            }

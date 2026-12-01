@@ -1,0 +1,63 @@
+# Commit summary: a report for grading "regular commits".
+# Writes commits per day, per folder and per branch to the run's summary page.
+# Never fails. Open Actions > Commit summary > latest run to read it.
+name: Commit summary
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  summary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, all branches
+
+      - name: Build report
+        shell: bash
+        run: |
+          git fetch --all --quiet || true
+          S=$GITHUB_STEP_SUMMARY
+          # Leave out the template's own starting commit(s), and merge commits.
+          FIRST=$(git rev-list --max-parents=0 HEAD | tail -n1)
+          RANGE="$FIRST..HEAD"
+
+          total=$(git rev-list --count --no-merges $RANGE)
+          days=$(git log --no-merges --date=short --format=%ad $RANGE | sort -u | wc -l)
+
+          {
+            echo "## Commit summary for \`${GITHUB_REF_NAME}\`"
+            echo ""
+            echo "**$total commits** (merges excluded) on **$days different days**."
+            echo ""
+            echo "### Commits per day"
+            echo "| Day | Commits |"
+            echo "| --- | ---: |"
+            git log --no-merges --date=short --format=%ad $RANGE | sort | uniq -c \
+              | awk '{print "| " $2 " | " $1 " |"}'
+            echo ""
+            echo "### Commits per folder"
+            echo "| Folder | Commits | Last change |"
+            echo "| --- | ---: | --- |"
+            for d in notebook-nest notebooknext NotebookiOS NotebookAndroid; do
+              n=$(git rev-list --count --no-merges $RANGE -- "$d")
+              last=$(git log -1 --no-merges --date=short --format=%ad $RANGE -- "$d")
+              echo "| \`/$d\` | $n | ${last:-never} |"
+            done
+            echo ""
+            echo "### Branches"
+            echo "| Branch | Last commit |"
+            echo "| --- | --- |"
+            git for-each-ref --sort=-committerdate refs/remotes/origin \
+              --format='| %(refname:lstrip=3) | %(committerdate:short) |' | grep -v '| HEAD |'
+            echo ""
+            echo "### Days with 10+ commits"
+            echo "Large single-day dumps can mean the work was copied in late."
+            git log --no-merges --date=short --format=%ad $RANGE | sort | uniq -c \
+              | awk '$1 >= 10 {print "- " $2 ": " $1 " commits"}'
+          } >> "$S"

@@ -1,0 +1,26 @@
+# OS / editors
+.DS_Store
+.idea/
+*.iml
+xcuserdata/
+
+# Node (notebook-nest, notebooknext)
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+
+# Android
+.gradle/
+build/
+local.properties
+.kotlin/
+
+# iOS
+DerivedData/
+*.xcresult

@@ -1,0 +1,26 @@
+# Gitleaks config: the built-in rules plus two for this project.
+title = "Pocket Notebook secret rules"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "mongodb-uri-with-password"
+description = "MongoDB connection string with a username and password"
+regex = '''mongodb(\+srv)?://[^:\s/'"]+:[^@\s'"]+@'''
+keywords = ["mongodb"]
+
+[[rules]]
+id = "jwt-secret-value"
+description = "A JWT secret written into the code or a committed file"
+regex = '''(?i)jwt[_-]?secret['"]?\s*[:=]\s*['"]?[A-Za-z0-9_\-+/=!@#$%^&*]{8,}'''
+keywords = ["jwt"]
+
+  [rules.allowlist]
+  description = "Placeholders and reading from the environment are fine"
+  paths = ['''(^|/)\.env\.(example|sample)$''']
+  regexes = ['''process\.env''', '''(?i)change[-_]?me''', '''(?i)your[-_]?secret''']
+
+[allowlist]
+description = "Files that never hold real secrets"
+paths = ['''\.github/gitleaks\.toml$''']
