@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FirebaseError } from "firebase/app";
 import { onAuthStateChanged, signInWithEmailAndPassword } from "firebase/auth";
@@ -144,7 +145,7 @@ export default function LoginPage() {
             </button>
           </form>
           <p className="mt-6 text-center text-gray-600">
-            No account yet? <a className="text-indigo-700 underline hover:text-indigo-800">Create one</a>
+            No account yet? <Link href="/register" className="text-indigo-700 underline hover:text-indigo-800">Create one</Link>
           </p>
         </div>
     </div>
