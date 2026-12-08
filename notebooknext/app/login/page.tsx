@@ -20,6 +20,10 @@ function getErrorMessage(error: unknown): string {
         return "Too many failed attempts. Try again later.";
       case "auth/network-request-failed":
         return "Network error. Check your connection.";
+      case "auth/invalid-email":
+        return "Please enter a valid email address.";
+      case "auth/missing-password":
+        return "Please enter your password.";
     }
   }
   return "Something went wrong. Please try again.";
@@ -33,6 +37,8 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // true until Firebase has told us whether someone is already logged in.
+  const [checkingAuth, setCheckingAuth] = useState(true);
 
   // Firebase calls this when the page loads and whenever the user logs in or out.
   // If someone is logged in (already, or just now), send them to the main screen.
@@ -40,6 +46,8 @@ export default function LoginPage() {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
         router.replace("/");
+      } else {
+        setCheckingAuth(false);
       }
     });
     // Stop listening when the user leaves this page.
@@ -62,6 +70,12 @@ export default function LoginPage() {
     }
   }
 
+  // Show nothing while checking (and while redirecting a logged-in user),
+  // so the login form never flashes for someone who is already logged in.
+  if (checkingAuth) {
+    return null;
+  }
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-100 px-4">
         <div className="w-full max-w-md rounded-3xl border border-gray-200 bg-white p-8 sm:p-10">
@@ -79,6 +93,7 @@ export default function LoginPage() {
               id="email"
               type="email"
               placeholder="Enter your email"
+              required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-2 rounded-xl border border-gray-300 px-4 py-3 text-gray-900 focus:border-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-200"
@@ -91,6 +106,7 @@ export default function LoginPage() {
                 id="password"
                 type={showPassword ? "text" : "password"}
                 placeholder="Enter your password"
+                required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={error !== ""}
