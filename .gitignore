@@ -24,3 +24,7 @@ local.properties
 # iOS
 DerivedData/
 *.xcresult
+
+# Firebase Admin SDK credentials (never commit)
+*firebase-adminsdk*.json
+serviceAccountKey.json
