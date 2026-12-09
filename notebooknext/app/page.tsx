@@ -4,41 +4,44 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
-import { fetchWithAuth } from "@/lib/api";
+import { getNotes, type Note } from "@/lib/notes";
+import NoteCard from "@/components/NoteCard";
+import NoteEditor from "@/components/NoteEditor";
 
-// The JSON the API's GET /authed endpoint returns.
-type AuthedResponse = { uid: string; email?: string };
+// Closed, or open on a note (null = creating a new one).
+type EditorState = { open: false } | { open: true; note: Note | null };
 
-export default function Home() {
+// The main Pocket Notebook screen: the user's notes as a grid of cards.
+export default function NotesPage() {
   const router = useRouter();
   // null until Firebase tells us who is logged in.
   const [user, setUser] = useState<User | null>(null);
-  // Result of calling the protected /authed endpoint (temporary check for 2.5).
-  const [apiResult, setApiResult] = useState<AuthedResponse | null>(null);
-  const [apiError, setApiError] = useState("");
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [editor, setEditor] = useState<EditorState>({ open: false });
 
-  // Calls the protected endpoint with the user's token to prove the API accepts it.
-  async function checkApi() {
+  // Fetches the notes from the API. Also used by Retry and after every save/delete,
+  // so the grid always matches the server (including the updatedAt order).
+  async function loadNotes() {
+    setLoading(true);
+    setLoadError(false);
     try {
-      const response = await fetchWithAuth("/authed");
-      if (!response.ok) {
-        setApiError(`API check failed (${response.status})`);
-        return;
-      }
-      setApiResult(await response.json());
+      setNotes(await getNotes());
     } catch {
-      // fetch() throws (instead of returning a status) when the API is down or CORS blocks it.
-      setApiError("API check failed (could not reach the API)");
+      setLoadError(true);
+    } finally {
+      setLoading(false);
     }
   }
 
   // Firebase restores a saved login when the page loads, then calls this.
-  // Logged in: show the page. Not logged in (or just logged out): go to /login.
+  // Logged in: load the notes. Not logged in (or just logged out): go to /login.
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       if (currentUser) {
         setUser(currentUser);
-        checkApi();
+        loadNotes();
       } else {
         router.replace("/login");
       }
@@ -46,43 +49,100 @@ export default function Home() {
     return unsubscribe;
   }, [router]);
 
+  // After a save or delete: close the editor and reload the list.
+  function handleChanged() {
+    setEditor({ open: false });
+    loadNotes();
+  }
+
   // Show nothing while checking, so a logged-out user never sees this page flash.
   if (!user) {
     return null;
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100 px-4">
-      <div className="w-full max-w-md rounded-3xl border border-gray-200 bg-white p-8 sm:p-10">
-        <div className="flex items-center gap-3">
-          <img src="/pocket-notebook-logo.svg" alt="Pocket Notebook Logo" className="h-10 w-10" />
-          <span className="font-display text-2xl font-bold text-gray-900">Pocket Notebook</span>
+    <div className="min-h-screen bg-gray-100">
+      <header className="border-b border-gray-200 bg-white">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-8">
+          <div className="flex items-center gap-3">
+            <img src="/pocket-notebook-logo.svg" alt="" className="h-9 w-9" />
+            <span className="font-display text-xl font-bold text-gray-900 sm:text-2xl">
+              Pocket Notebook
+            </span>
+          </div>
+          <div className="flex items-center gap-4 sm:gap-6">
+            <button
+              type="button"
+              onClick={() => setEditor({ open: true, note: null })}
+              className="rounded-xl bg-brand px-4 py-2.5 font-semibold text-white hover:bg-brand-dark sm:px-5"
+            >
+              + New note
+            </button>
+            {/* signOut makes onAuthStateChanged above fire with no user, which redirects to /login */}
+            <button
+              type="button"
+              onClick={() => signOut(auth)}
+              className="font-semibold text-brand hover:text-brand-dark"
+            >
+              Log out
+            </button>
+          </div>
         </div>
+      </header>
 
-        <p className="mt-8 text-gray-600">Logged in as</p>
-        <p className="mt-1 text-lg font-semibold text-gray-900">{user.email}</p>
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-8">
+        {loading && notes.length === 0 && <p className="text-gray-600">Loading notes…</p>}
 
-        {/* Temporary: shows what the API's /authed endpoint says about this user */}
-        <div className="mt-6 rounded-xl bg-gray-50 p-4 text-sm">
-          <p className="font-semibold text-gray-700">API check (/authed)</p>
-          {apiResult && (
-            <p className="mt-1 break-all text-green-700">
-              ✓ Verified — uid: {apiResult.uid}, email: {apiResult.email}
-            </p>
-          )}
-          {apiError && <p className="mt-1 text-red-700">{apiError}</p>}
-          {!apiResult && !apiError && <p className="mt-1 text-gray-500">Checking…</p>}
-        </div>
+        {!loading && loadError && (
+          <div role="alert" className="flex flex-col items-start gap-3">
+            <p className="text-red-700">Couldn&apos;t load your notes.</p>
+            <button
+              type="button"
+              onClick={loadNotes}
+              className="rounded-xl border border-gray-300 bg-white px-5 py-2.5 font-semibold text-gray-900 hover:bg-gray-50"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
-        {/* signOut triggers onAuthStateChanged above with no user, which redirects to /login */}
-        <button
-          type="button"
-          onClick={() => signOut(auth)}
-          className="mt-8 w-full rounded-xl border border-gray-300 py-3 text-lg font-semibold text-gray-900 hover:bg-gray-50"
-        >
-          Log out
-        </button>
-      </div>
+        {!loading && !loadError && notes.length === 0 && (
+          <div className="flex flex-col items-center gap-4 py-24 text-center">
+            <p className="font-display text-2xl font-bold text-gray-900">No notes yet</p>
+            <button
+              type="button"
+              onClick={() => setEditor({ open: true, note: null })}
+              className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-white hover:bg-brand-dark"
+            >
+              Create your first note
+            </button>
+          </div>
+        )}
+
+        {/* One NoteCard per note from the API. More columns on wider screens;
+            items-start lets each card keep its own height, like the design. */}
+        {!loadError && notes.length > 0 && (
+          <div className="grid grid-cols-1 items-start gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {notes.map((note) => (
+              <NoteCard
+                key={note.id}
+                note={note}
+                onOpen={(n) => setEditor({ open: true, note: n })}
+              />
+            ))}
+          </div>
+        )}
+      </main>
+
+      {editor.open && (
+        // key: a fresh editor (empty state) for each note opened.
+        <NoteEditor
+          key={editor.note?.id ?? "new"}
+          note={editor.note}
+          onClose={() => setEditor({ open: false })}
+          onChanged={handleChanged}
+        />
+      )}
     </div>
   );
 }
