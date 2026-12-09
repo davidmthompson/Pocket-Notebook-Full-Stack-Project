@@ -4,6 +4,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { FirebaseModule } from './firebase/firebase.module.js';
+import { NotesModule } from './notes/notes.module.js';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { FirebaseModule } from './firebase/firebase.module.js';
     }),
 
     FirebaseModule,
+    NotesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
