@@ -1,0 +1,31 @@
+# API tests: runs the notebook-nest unit tests (Vitest) on every pull request
+# into develop or main, so a PR that breaks a note rule (ownership, validation,
+# partial updates) shows a red check before it is merged.
+# Run the same tests locally with `cd notebook-nest && npm test`.
+name: API tests
+
+on:
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Unit tests (notebook-nest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: notebook-nest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: notebook-nest/package-lock.json
+      - run: npm ci
+      - name: Test
+        run: npm test
