@@ -31,8 +31,9 @@ enum NotesAPI {
         return try JSONDecoder().decode(Note.self, from: data)
     }
 
-    // PATCH /notes/:id: returns the updated note (200).
-    static func updateNote(id: String, _ input: NoteInput) async throws -> Note {
+    // PATCH /notes/:id: returns the updated note (200). Generic so it takes a
+    // full NoteInput (editor) or just a PinInput (card's pin button).
+    static func updateNote(id: String, _ input: some Encodable) async throws -> Note {
         let body = try JSONEncoder().encode(input)
         let (data, response) = try await APIClient.fetchWithAuth(path: "/notes/\(id)", method: "PATCH", body: body)
         try throwIfNotOk(data: data, response: response)
@@ -43,6 +44,42 @@ enum NotesAPI {
     static func deleteNote(id: String) async throws {
         let (data, response) = try await APIClient.fetchWithAuth(path: "/notes/\(id)", method: "DELETE")
         try throwIfNotOk(data: data, response: response)
+    }
+
+    // PUT /notes/:id/photo: uploads (or replaces) the photo as multipart/form-data
+    // in the field "photo". `jpeg` is JPEG data (the editor converts every photo,
+    // because iPhone photos are often HEIC, which the API doesn't accept).
+    static func uploadPhoto(id: String, jpeg: Data) async throws -> Note {
+        // Multipart: parts separated by a random "boundary" line that can't appear in the data.
+        let boundary = "Boundary-\(UUID().uuidString)"
+        var body = Data()
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"photo\"; filename=\"photo.jpg\"\r\n".data(using: .utf8)!)
+        body.append("Content-Type: image/jpeg\r\n\r\n".data(using: .utf8)!)
+        body.append(jpeg)
+        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+
+        let (data, response) = try await APIClient.fetchWithAuth(
+            path: "/notes/\(id)/photo",
+            method: "PUT",
+            body: body,
+            contentType: "multipart/form-data; boundary=\(boundary)"
+        )
+        try throwIfNotOk(data: data, response: response)
+        return try JSONDecoder().decode(Note.self, from: data)
+    }
+
+    // DELETE /notes/:id/photo: 204.
+    static func deletePhoto(id: String) async throws {
+        let (data, response) = try await APIClient.fetchWithAuth(path: "/notes/\(id)/photo", method: "DELETE")
+        try throwIfNotOk(data: data, response: response)
+    }
+
+    // GET /notes/:id/photo: the image bytes (needs the token, like every route).
+    static func getPhoto(id: String) async throws -> Data {
+        let (data, response) = try await APIClient.fetchWithAuth(path: "/notes/\(id)/photo")
+        try throwIfNotOk(data: data, response: response)
+        return data
     }
 
     // Throws RequestFailed for any non-2xx status. Nest errors look like

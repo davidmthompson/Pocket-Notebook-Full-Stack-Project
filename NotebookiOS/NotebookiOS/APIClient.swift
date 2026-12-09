@@ -19,12 +19,14 @@ enum APIClient {
     }
 
     // Sends a request to `path` with "Authorization: Bearer <ID token>".
-    // `method` defaults to GET; `body` (already-encoded JSON) is sent for POST/PATCH.
+    // `method` defaults to GET; `body` is sent for POST/PATCH/PUT. `contentType`
+    // says what the body is: JSON by default, multipart/form-data for photo uploads.
     // Returns the body and the HTTP response so the caller can check the status code.
     static func fetchWithAuth(
         path: String,
         method: String = "GET",
-        body: Data? = nil
+        body: Data? = nil,
+        contentType: String = "application/json"
     ) async throws -> (Data, HTTPURLResponse) {
         guard let user = Auth.auth().currentUser else {
             throw APIError.notLoggedIn
@@ -36,8 +38,8 @@ enum APIClient {
         request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         if let body {
-            // Tells Nest to parse the body as JSON (otherwise the DTO sees nothing).
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            // Tells Nest how to parse the body (otherwise the DTO sees nothing).
+            request.setValue(contentType, forHTTPHeaderField: "Content-Type")
             request.httpBody = body
         }
 
