@@ -7,8 +7,11 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 
-// What the API sent back: the HTTP status code and the response body as text.
-data class APIResponse(val statusCode: Int, val body: String)
+// What the API sent back: the HTTP status code and the raw response bytes
+// (bytes, because a photo isn't text). `body` reads them as text (JSON).
+class APIResponse(val statusCode: Int, val bytes: ByteArray) {
+    val body: String get() = bytes.decodeToString()
+}
 
 // Calls the NestJS API with the logged-in user's Firebase ID token
 // (the Android version of fetchWithAuth in the web app's lib/api.ts).
@@ -17,8 +20,15 @@ object APIClient {
     // emulator itself). Change this when the API is deployed.
     private const val BASE_URL = "http://10.0.2.2:3001"
 
-    // Sends a GET to `path` with "Authorization: Bearer <ID token>".
-    suspend fun fetchWithAuth(path: String): APIResponse {
+    // Sends a request to `path` with "Authorization: Bearer <ID token>".
+    // `method` defaults to GET; `body` is sent for POST/PATCH/PUT. `contentType`
+    // says what the body is: JSON by default, multipart/form-data for photo uploads.
+    suspend fun fetchWithAuth(
+        path: String,
+        method: String = "GET",
+        body: ByteArray? = null,
+        contentType: String = "application/json",
+    ): APIResponse {
         val user = FirebaseAuth.getInstance().currentUser
             ?: throw IllegalStateException("Not logged in")
 
@@ -33,12 +43,19 @@ object APIClient {
                 // Without timeouts a stuck connection waits forever ("Checking…" never ends).
                 connection.connectTimeout = 10_000
                 connection.readTimeout = 10_000
+                connection.requestMethod = method
                 connection.setRequestProperty("Authorization", "Bearer $token")
+                if (body != null) {
+                    // Tells Nest how to parse the body (otherwise the DTO sees nothing).
+                    connection.setRequestProperty("Content-Type", contentType)
+                    connection.doOutput = true
+                    connection.outputStream.use { it.write(body) }
+                }
                 val status = connection.responseCode
                 // For 4xx/5xx the body is in errorStream instead of inputStream.
                 val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-                val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
-                APIResponse(status, body)
+                val responseBytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+                APIResponse(status, responseBytes)
             } finally {
                 connection.disconnect()
             }

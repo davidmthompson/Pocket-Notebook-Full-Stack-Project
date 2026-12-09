@@ -9,6 +9,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import edu.fhnw.notebookandroid.ui.theme.NotebookAndroidTheme
@@ -25,6 +26,10 @@ class MainActivity : ComponentActivity() {
             NotebookAndroidTheme {
                 // Which logged-out screen to show. rememberSaveable keeps it across rotation.
                 var showRegister by rememberSaveable { mutableStateOf(false) }
+                // Which note the editor is open for; null = show the notes list.
+                // Plain remember (not saveable): Note can't go in a Bundle, so
+                // rotating the screen closes the editor.
+                var openNote by remember { mutableStateOf<EditorTarget?>(null) }
 
                 // After a successful sign-up, go back to "Login" as the logged-out
                 // screen, so logging out later shows Login and not Register.
@@ -39,10 +44,17 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // Reading authStore.user here means Compose redraws this when it changes:
-                // logging in or registering switches to Home, logging out back to Login.
+                // logging in or registering switches to the notes, logging out back to Login.
                 // The screens draw their own full-screen backgrounds, so no Scaffold.
                 when {
-                    authStore.user != null -> Home(authStore)
+                    authStore.user != null -> {
+                        val target = openNote
+                        if (target != null) {
+                            NoteEditor(note = target.note, onClose = { openNote = null })
+                        } else {
+                            NotesList(authStore, onOpen = { openNote = it })
+                        }
+                    }
                     showRegister -> Register(authStore, onLogIn = { showRegister = false })
                     else -> Login(authStore, onCreateAccount = { showRegister = true })
                 }
