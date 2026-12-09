@@ -1,0 +1,17 @@
+# Local MongoDB for development. Start it with:  docker compose up -d
+# Stop it with:  docker compose down   (the data stays in the named volume)
+services:
+  mongo:
+    image: mongo:8
+    container_name: pocket-notebook-mongo
+    restart: unless-stopped
+    ports:
+      # 127.0.0.1 only: the database is reachable from this Mac, not from the
+      # rest of the network (it has no password in development).
+      - "127.0.0.1:27017:27017"
+    volumes:
+      # Named volume, so notes survive `docker compose down` and restarts.
+      - mongo-data:/data/db
+
+volumes:
+  mongo-data:
