@@ -88,6 +88,9 @@ struct NotesList: View {
                     }
                 } label: {
                     Image(systemName: "person.crop.circle")
+                        // Set on the icon itself: iOS 27 draws toolbar buttons black
+                        // and ignores AccentColor there.
+                        .foregroundStyle(Color("BrandBlue"))
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -95,6 +98,7 @@ struct NotesList: View {
                     openNote = EditorTarget(note: nil)
                 } label: {
                     Image(systemName: "plus")
+                        .foregroundStyle(Color("BrandBlue"))
                 }
             }
         }

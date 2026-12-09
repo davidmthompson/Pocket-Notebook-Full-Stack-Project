@@ -73,6 +73,8 @@ struct NoteEditor: View {
                         Image(systemName: "chevron.left")
                         Text("Notes")
                     }
+                    // Set here: iOS 27 draws toolbar buttons black and ignores AccentColor there.
+                    .foregroundStyle(Color("BrandBlue"))
                 }
                 .disabled(busy)
             }
@@ -83,6 +85,7 @@ struct NoteEditor: View {
                         confirmingDelete = true
                     } label: {
                         Image(systemName: "trash")
+                            .foregroundStyle(.red)
                     }
                     .disabled(busy)
                 }
