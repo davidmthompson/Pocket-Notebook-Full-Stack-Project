@@ -8,9 +8,13 @@
 import SwiftUI
 
 struct Login: View {
+    @Environment(AuthStore.self) private var authStore
+
     // What the user types into the two fields.
     @State private var email: String = ""
     @State private var password: String = ""
+    // nil = no error; otherwise shown in red under the card.
+    @State private var errorMessage: String?
 
     var body: some View {
         // ZStack lets the grey background fill the whole screen behind the content.
@@ -52,11 +56,18 @@ struct Login: View {
                 }
                 .background(Color.white)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
-                .padding(.bottom, 28)
+
+                if let errorMessage {
+                    Text(errorMessage)
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 12)
+                }
 
                 // Full-width blue "Log in" button.
+                // Task {} is needed because a button action can't be async itself.
                 Button(action: {
-                    print("Logging in with \(email)")
+                    Task { await logIn() }
                 }) {
                     Text("Log in")
                         .font(.headline)
@@ -66,11 +77,12 @@ struct Login: View {
                         .background(Color("BrandBlue"))
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
+                .padding(.top, 28)
                 .padding(.bottom, 20)
 
-                // "Create account" text link (no action yet).
-                Button("Create account") {
-                    print("Create account tapped")
+                // Pushes Register onto the NavigationStack set up in NotebookiOSApp.
+                NavigationLink("Create account") {
+                    Register()
                 }
                 .foregroundStyle(Color("BrandBlue"))
 
@@ -81,8 +93,21 @@ struct Login: View {
             .padding(.top, 100)
         }
     }
+
+    private func logIn() async {
+        errorMessage = nil
+        do {
+            try await authStore.signIn(email: email, password: password)
+            // On success AuthStore's listener sets user, and the app switches to Home.
+        } catch {
+            errorMessage = AuthStore.message(for: error)
+        }
+    }
 }
 
 #Preview {
-    Login()
+    NavigationStack {
+        Login()
+    }
+    .environment(AuthStore())
 }
