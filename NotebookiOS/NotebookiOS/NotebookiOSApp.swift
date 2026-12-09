@@ -7,6 +7,7 @@
 
 import SwiftUI
 import SwiftData
+import FirebaseCore
 
 @main
 struct NotebookiOSApp: App {
@@ -23,9 +24,31 @@ struct NotebookiOSApp: App {
         }
     }()
 
+    // The one AuthStore for the whole app. @State keeps it alive across redraws.
+    @State private var authStore: AuthStore
+
+    init() {
+        // Reads GoogleService-Info.plist. It must run before anything touches
+        // Auth.auth(), which is why authStore is created here and not with
+        // `= AuthStore()` above (that would run before init's body).
+        FirebaseApp.configure()
+        _authStore = State(initialValue: AuthStore())
+    }
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            Group {
+                if authStore.user != nil {
+                    Home()
+                } else {
+                    // NavigationStack so Login can push Register.
+                    NavigationStack {
+                        Login()
+                    }
+                }
+            }
+            // Every view inside can read it with @Environment(AuthStore.self).
+            .environment(authStore)
         }
         .modelContainer(sharedModelContainer)
     }

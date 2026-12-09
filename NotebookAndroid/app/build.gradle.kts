@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    // Reads app/google-services.json and turns it into resources Firebase uses at startup.
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -44,4 +46,10 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // Firebase: the BoM picks matching versions, so firebase-auth needs no version.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    // Adds .await() so Firebase Tasks can be used from suspend functions.
+    implementation(libs.kotlinx.coroutines.play.services)
 }

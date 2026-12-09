@@ -1,6 +1,5 @@
 package edu.fhnw.notebookandroid
 
-import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -24,6 +23,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,18 +35,24 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import edu.fhnw.notebookandroid.ui.theme.BrandBlue
 import edu.fhnw.notebookandroid.ui.theme.GroupedBackground
+import kotlinx.coroutines.launch
 
+// authStore does the Firebase call; onCreateAccount switches MainActivity to Register.
 @Composable
-fun Login() {
+fun Login(authStore: AuthStore, onCreateAccount: () -> Unit) {
     // What the user types into the two fields.
     // remember keeps the value between redraws, like @State in SwiftUI.
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    // null = no error; otherwise shown in red under the card.
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    // Lets the button start a coroutine, because signIn is a suspend function
+    // (like Task { } on iOS). It's cancelled if Login leaves the screen.
+    val scope = rememberCoroutineScope()
 
     // Removes Material's grey fill and underline so the fields look like the
     // plain iOS fields inside the white card. Text is fixed to black so it
@@ -137,11 +143,32 @@ fun Login() {
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+
+            // Only shown when something went wrong.
+            errorMessage?.let {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = it,
+                    color = Color(0xFFB91C1C),
+                    fontSize = 15.sp,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             Spacer(Modifier.height(28.dp))
 
             // Full-width blue "Log in" button.
             Button(
-                onClick = { Log.d("Login", "Logging in with $email") },
+                onClick = {
+                    errorMessage = null
+                    scope.launch {
+                        try {
+                            authStore.signIn(email, password)
+                            // On success AuthStore's listener sets user, and MainActivity shows Home.
+                        } catch (e: Exception) {
+                            errorMessage = AuthStore.message(e)
+                        }
+                    }
+                },
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = BrandBlue,
@@ -155,18 +182,11 @@ fun Login() {
             }
             Spacer(Modifier.height(20.dp))
 
-            // "Create account" text link (no action yet).
-            TextButton(
-                onClick = { Log.d("Login", "Create account tapped") },
-            ) {
+            // "Create account" text link: shows the Register screen.
+            TextButton(onClick = onCreateAccount) {
                 Text(text = "Create account", fontSize = 17.sp, color = BrandBlue)
             }
         }
     }
 }
 
-@Preview(showBackground = true)
-@Composable
-fun LoginPreview() {
-    Login()
-}
