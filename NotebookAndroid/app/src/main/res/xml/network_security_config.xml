@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    DEVELOPMENT ONLY. Android blocks plain http:// by default. This allows it
+    for 10.0.2.2 only, which is the emulator's address for the Mac running the
+    NestJS API. Every other host still requires https. Remove this when the API
+    is deployed with https.
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>
