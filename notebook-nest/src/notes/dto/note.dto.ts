@@ -1,5 +1,13 @@
 import { Transform, type TransformFnParams } from 'class-transformer';
-import { IsNotEmpty, IsString, MaxLength, ValidateIf } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsNotEmpty,
+  IsString,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
+import { NOTE_COLORS, type NoteColor } from '../schemas/note.schema.js';
 
 // Trims spaces from the title so "   " counts as empty. Non-strings are left
 // alone so @IsString can reject them with a clear message.
@@ -21,6 +29,16 @@ export class CreateNoteDto {
   @IsString()
   @MaxLength(10000)
   content?: string;
+
+  // One of NOTE_COLORS; anything else (or null) is a 400.
+  @ValidateIf((_, value) => value !== undefined)
+  @IsIn(NOTE_COLORS)
+  color?: NoteColor;
+
+  // Must be a real JSON boolean: "true" as a string is a 400.
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean()
+  pinned?: boolean;
 }
 
 // Body for PATCH /notes/:id: the same rules, but every field may be left out.
@@ -37,4 +55,14 @@ export class UpdateNoteDto {
   @IsString()
   @MaxLength(10000)
   content?: string;
+
+  // One of NOTE_COLORS; anything else (or null) is a 400.
+  @ValidateIf((_, value) => value !== undefined)
+  @IsIn(NOTE_COLORS)
+  color?: NoteColor;
+
+  // Must be a real JSON boolean: "true" as a string is a 400.
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean()
+  pinned?: boolean;
 }
