@@ -97,7 +97,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-2 rounded-xl border border-gray-300 px-4 py-3 text-gray-900 focus:border-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              className="mt-2 rounded-xl border border-gray-300 px-4 py-3 text-gray-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
             />
 
             <label htmlFor="password" className="mt-6 text-sm font-semibold text-gray-700">Password</label>
@@ -115,7 +115,7 @@ export default function LoginPage() {
                 className={`w-full rounded-xl border px-4 py-3 pr-20 text-gray-900 focus:outline-none focus:ring-2 ${
                   error
                     ? "border-red-700 focus:ring-red-200"
-                    : "border-gray-300 focus:border-indigo-700 focus:ring-indigo-200"
+                    : "border-gray-300 focus:border-brand focus:ring-brand/25"
                 }`}
               />
               {/* type="button" so clicking it doesn't submit the form */}
@@ -123,7 +123,7 @@ export default function LoginPage() {
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute inset-y-0 right-0 px-4 text-sm font-semibold text-indigo-700 hover:text-indigo-800"
+                className="absolute inset-y-0 right-0 px-4 text-sm font-semibold text-brand hover:text-brand-dark"
               >
                 {showPassword ? "Hide" : "Show"}
               </button>
@@ -139,13 +139,13 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="mt-8 rounded-xl bg-indigo-700 py-3 text-lg font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-8 rounded-xl bg-brand py-3 text-lg font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? "Logging in…" : "Log in"}
             </button>
           </form>
           <p className="mt-6 text-center text-gray-600">
-            No account yet? <Link href="/register" className="text-indigo-700 underline hover:text-indigo-800">Create one</Link>
+            No account yet? <Link href="/register" className="text-brand underline hover:text-brand-dark">Create one</Link>
           </p>
         </div>
     </div>
