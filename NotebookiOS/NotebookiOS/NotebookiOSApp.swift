@@ -39,7 +39,10 @@ struct NotebookiOSApp: App {
         WindowGroup {
             Group {
                 if authStore.user != nil {
-                    Home()
+                    // NavigationStack so the notes list can push NoteEditor.
+                    NavigationStack {
+                        NotesList()
+                    }
                 } else {
                     // NavigationStack so Login can push Register.
                     NavigationStack {

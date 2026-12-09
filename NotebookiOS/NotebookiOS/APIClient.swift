@@ -18,9 +18,14 @@ enum APIClient {
         case notLoggedIn
     }
 
-    // Sends a GET to `path` with "Authorization: Bearer <ID token>".
+    // Sends a request to `path` with "Authorization: Bearer <ID token>".
+    // `method` defaults to GET; `body` (already-encoded JSON) is sent for POST/PATCH.
     // Returns the body and the HTTP response so the caller can check the status code.
-    static func fetchWithAuth(path: String) async throws -> (Data, HTTPURLResponse) {
+    static func fetchWithAuth(
+        path: String,
+        method: String = "GET",
+        body: Data? = nil
+    ) async throws -> (Data, HTTPURLResponse) {
         guard let user = Auth.auth().currentUser else {
             throw APIError.notLoggedIn
         }
@@ -28,7 +33,13 @@ enum APIClient {
         let token = try await user.getIDToken()
 
         var request = URLRequest(url: baseURL.appending(path: path))
+        request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let body {
+            // Tells Nest to parse the body as JSON (otherwise the DTO sees nothing).
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = body
+        }
 
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {

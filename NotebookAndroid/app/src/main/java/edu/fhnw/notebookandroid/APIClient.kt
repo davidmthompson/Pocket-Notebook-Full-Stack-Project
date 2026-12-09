@@ -17,8 +17,9 @@ object APIClient {
     // emulator itself). Change this when the API is deployed.
     private const val BASE_URL = "http://10.0.2.2:3001"
 
-    // Sends a GET to `path` with "Authorization: Bearer <ID token>".
-    suspend fun fetchWithAuth(path: String): APIResponse {
+    // Sends a request to `path` with "Authorization: Bearer <ID token>".
+    // `method` defaults to GET; `body` (a JSON string) is sent for POST/PATCH.
+    suspend fun fetchWithAuth(path: String, method: String = "GET", body: String? = null): APIResponse {
         val user = FirebaseAuth.getInstance().currentUser
             ?: throw IllegalStateException("Not logged in")
 
@@ -33,12 +34,19 @@ object APIClient {
                 // Without timeouts a stuck connection waits forever ("Checking…" never ends).
                 connection.connectTimeout = 10_000
                 connection.readTimeout = 10_000
+                connection.requestMethod = method
                 connection.setRequestProperty("Authorization", "Bearer $token")
+                if (body != null) {
+                    // Tells Nest to parse the body as JSON (otherwise the DTO sees nothing).
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    connection.doOutput = true
+                    connection.outputStream.use { it.write(body.toByteArray()) }
+                }
                 val status = connection.responseCode
                 // For 4xx/5xx the body is in errorStream instead of inputStream.
                 val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-                val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
-                APIResponse(status, body)
+                val responseBody = stream?.bufferedReader()?.use { it.readText() } ?: ""
+                APIResponse(status, responseBody)
             } finally {
                 connection.disconnect()
             }

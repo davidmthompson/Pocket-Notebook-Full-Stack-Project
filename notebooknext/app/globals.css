@@ -4,3 +4,11 @@
   --font-sans: var(--font-geist-sans);
   --font-display: var(--font-space-grotesk);
 }
+
+/* Pocket Notebook brand blue (same #3B4BD8 as BrandBlue on iOS and Android).
+   Creates the Tailwind classes bg-brand, text-brand, border-brand, ring-brand, …
+   brand-dark is for hover. */
+@theme {
+  --color-brand: #3b4bd8;
+  --color-brand-dark: #2f3cb0;
+}

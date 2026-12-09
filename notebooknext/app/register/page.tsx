@@ -97,7 +97,7 @@ export default function RegisterPage() {
 
   const inputClass =
     "mt-2 rounded-xl border px-4 py-3 text-gray-900 focus:outline-none focus:ring-2";
-  const normalBorder = "border-gray-300 focus:border-indigo-700 focus:ring-indigo-200";
+  const normalBorder = "border-gray-300 focus:border-brand focus:ring-brand/25";
   const errorBorder = "border-red-700 focus:ring-red-200";
 
   return (
@@ -165,14 +165,14 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={loading}
-              className="mt-8 rounded-xl bg-indigo-700 py-3 text-lg font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-8 rounded-xl bg-brand py-3 text-lg font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? "Creating account…" : "Create account"}
             </button>
           </form>
           <p className="mt-6 text-center text-gray-600">
             Already have an account?{" "}
-            <Link href="/login" className="text-indigo-700 underline hover:text-indigo-800">Log in</Link>
+            <Link href="/login" className="text-brand underline hover:text-brand-dark">Log in</Link>
           </p>
         </div>
     </div>
